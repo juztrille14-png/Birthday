@@ -11,18 +11,18 @@ Keep these files in the same folder so the relative links and assets work:
 - `style.css` — Styles for the main page and music player.
 - `app.js` — Main-page interactions.
 - `music.js` — Shared playback controls and playback handoff between pages.
-- `d4vd - This Is How It Feels (with Laufey) [Official Lyric Video].mp3` — Music used by the music player (third-party copyrighted recording).
+- `Pasilyo.mp3` — Music used by the music player (third-party copyrighted recording).
 
 ## Music Credits
 
-**Song:** This Is How It Feels  
-**Artist:** d4vd featuring Laufey
+**Song:** Pasilyo  
+**Artist:** Sunkissed Lola
 
 The song is used as background music for this personal birthday project.
 
 The music and recording remain the property of their respective copyright holders. No ownership of the song or recording is claimed.
 
-**Official source:** [d4vd - This Is How It Feels (with Laufey) - Official Lyric Video](https://www.youtube.com/)
+**Official source:** [Sunkissed Lola - Pasilyo](https://www.youtube.com/results?search_query=Sunkissed+Lola+Pasilyo+Official+Music+Video)
 
 ## Design Inspiration and Credits
 
@@ -57,6 +57,6 @@ Google Fonts and the decorative cloud images are loaded from external websites, 
 
 ## Disclaimer
 
-This is an independent personal birthday project. It is not affiliated with, endorsed by, or officially associated with ByFlashback, d4vd, or Laufey.
+This is an independent personal birthday project. It is not affiliated with, endorsed by, or officially associated with ByFlashback or Sunkissed Lola.
 
 Third-party intellectual property remains with its respective owners.
