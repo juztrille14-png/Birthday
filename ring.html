@@ -1,0 +1,1681 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Starlight &amp; Sapphire — Interactive 3D ASCII Ring Stage</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;1,600;1,700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  :root {
+    --cream: #fffcf9;
+    --espresso: #49372e;
+    --espresso-deep: #362720;
+    --espresso-muted: #655046;
+    --blush-pill: #f6cfe0;
+    --blush-deep: #9c385a;
+    --border-soft: rgba(73, 55, 46, 0.14);
+    --serif: "Playfair Display", Georgia, serif;
+    --sans: "Montserrat", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --mono: "Space Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #06080d;
+    color: var(--espresso);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  .ring-stage-card {
+    display: flex;
+    flex-direction: column;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    background: #06080d;
+  }
+  .ring-stage-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding: 11px 20px;
+    background: var(--cream);
+    border-bottom: 1px solid var(--border-soft);
+    z-index: 5;
+  }
+  .bar-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 13px;
+    border-radius: 999px;
+    background: #ffffff;
+    border: 1px solid var(--border-soft);
+    color: var(--espresso-deep);
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: 600;
+    transition: background 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+  }
+  .back-link:hover {
+    background: var(--blush-pill);
+    border-color: rgba(156, 56, 90, 0.28);
+    transform: translateY(-1px);
+  }
+  .stage-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--espresso-muted);
+  }
+  .stage-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #255c96;
+    box-shadow: 0 0 8px rgba(37, 92, 150, 0.45);
+  }
+  .pill-btn {
+    appearance: none;
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: var(--espresso);
+    border: 1px solid var(--espresso-deep);
+    color: var(--cream);
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.18s ease, transform 0.15s ease;
+  }
+  .pill-btn:hover {
+    background: var(--espresso-deep);
+    transform: translateY(-1px);
+  }
+  .ring-stage-viewport {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 48%, #101524 0%, #07090f 58%, #040508 100%);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", "Courier New", monospace;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  canvas#scene {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+    touch-action: none;
+    background: transparent;
+  }
+  canvas#scene.dragging { cursor: grabbing; }
+  .ring-picker {
+    position: absolute;
+    top: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    border-radius: 999px;
+    background: rgba(11, 15, 25, 0.88);
+    border: 1px solid rgba(147, 197, 253, 0.24);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  }
+  .picker-label {
+    padding: 0 8px 0 6px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: rgba(226, 232, 240, 0.72);
+    white-space: nowrap;
+  }
+  .ring-btn {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #cbd5e1;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+  }
+  .ring-btn:hover { color: #ffffff; background: rgba(148, 163, 184, 0.12); }
+  .ring-btn.active {
+    background: rgba(37, 99, 235, 0.28);
+    border-color: rgba(147, 197, 253, 0.48);
+    color: #ffffff;
+  }
+  .swatch {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .swatch-sapphire { background: radial-gradient(circle at 35% 30%, #7dd3fc, #1d4ed8); }
+  .swatch-twist { background: radial-gradient(circle at 35% 30%, #ffffff, #cbd5e1); }
+  .wear-wrap {
+    position: absolute;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .wear-btn, .pose-btn {
+    appearance: none;
+    padding: 10px 20px;
+    border-radius: 999px;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: transform 0.16s ease, background 0.18s ease, border-color 0.18s ease;
+  }
+  .wear-btn {
+    background: rgba(37, 99, 235, 0.9);
+    border: 1px solid rgba(191, 219, 254, 0.55);
+    color: #ffffff;
+    box-shadow: 0 8px 24px rgba(37, 99, 235, 0.36);
+  }
+  .wear-btn:hover:not(:disabled) { transform: translateY(-2px); background: #2563eb; }
+  .wear-btn.is-worn { background: rgba(156, 56, 90, 0.9); border-color: rgba(249, 207, 224, 0.6); }
+  .wear-btn:disabled, .pose-btn:disabled { opacity: 0.6; cursor: default; }
+  .pose-btn {
+    display: none;
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid rgba(249, 207, 224, 0.42);
+    color: #fce7f3;
+  }
+  .pose-btn.visible { display: inline-flex; }
+  .pose-btn:hover:not(:disabled) { transform: translateY(-2px); border-color: #f9a8d4; }
+  .ring-stage-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 10px 20px;
+    background: var(--cream);
+    border-top: 1px solid var(--border-soft);
+    z-index: 5;
+  }
+  .caption-pill {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--espresso-muted);
+  }
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .stage-controls audio {
+    width: min(280px, 42vw);
+    height: 40px;
+  }
+  .controls button {
+    appearance: none;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: #ffffff;
+    border: 1px solid var(--border-soft);
+    color: var(--espresso-deep);
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.18s ease, border-color 0.18s ease;
+  }
+  .controls button:hover { border-color: var(--espresso); background: #fff7fa; }
+  @media (max-width: 720px) {
+    .ring-picker { top: 12px; padding: 5px; gap: 4px; max-width: calc(100% - 16px); flex-wrap: wrap; justify-content: center; border-radius: 20px; }
+    .ring-picker .picker-label { display: none; }
+    .ring-btn { padding: 6px 10px; font-size: 11px; }
+    .ring-stage-footer { padding: 10px 14px; }
+    .wear-wrap { bottom: 14px; }
+    .stage-controls audio { width: min(280px, 78vw); }
+  }
+</style>
+</head>
+<body>
+<div id="ringStageCard" class="ring-stage-card">
+  <div class="ring-stage-bar">
+    <div class="bar-left">
+      <a href="index.html" class="back-link">&larr; Back to Keepsake</a>
+      <div class="stage-status">
+        <span class="stage-dot" aria-hidden="true"></span>
+        <span>Interactive 3D ASCII Ring Stage · Drag to orbit · Scroll to zoom</span>
+      </div>
+    </div>
+    <div class="stage-controls">
+      <audio id="keepsakeAudio" src="d4vd - This Is How It Feels (with Laufey) [Official Lyric Video].mp3" preload="metadata" controls aria-label="d4vd music player"></audio>
+      <button type="button" id="btnStageFullscreen" class="pill-btn">Fullscreen</button>
+    </div>
+  </div>
+
+  <div class="ring-stage-viewport">
+    <canvas id="scene"></canvas>
+
+    <div class="ring-picker" role="group" aria-label="Choose ring">
+      <span class="picker-label">Choose Ring:</span>
+      <button id="btnChooseSapphire" type="button" class="ring-btn active" data-ring="sapphire" aria-pressed="true">
+        <span class="swatch swatch-sapphire" aria-hidden="true"></span>
+        Sapphire Ring
+      </button>
+      <button id="btnChooseTwist" type="button" class="ring-btn" data-ring="twist" aria-pressed="false">
+        <span class="swatch swatch-twist" aria-hidden="true"></span>
+        Diamond Twisted Ring
+      </button>
+    </div>
+
+    <div class="wear-wrap">
+      <button id="btnWear" type="button" class="wear-btn">Wear the ring</button>
+      <button id="btnPose" type="button" class="pose-btn">Pose: Diagonal Grace</button>
+    </div>
+  </div>
+
+  <div class="ring-stage-footer">
+    <div id="captionPill" class="caption-pill">Royal Sapphire Ring · Drag to orbit · Scroll to zoom</div>
+
+    <div class="controls" aria-label="Animation controls">
+      <button id="btnPause" type="button">Pause</button>
+      <button id="btnMotion" type="button">Motion: Gentle</button>
+      <button id="btnGlow" type="button">Glow: Soft</button>
+      <button id="btnReset" type="button">Reset View</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const btnFs = document.getElementById("btnStageFullscreen");
+  if (!btnFs) return;
+  btnFs.addEventListener("click", () => {
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    } else if (document.fullscreenElement && document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    }
+  });
+  document.addEventListener("fullscreenchange", () => {
+    btnFs.textContent = document.fullscreenElement ? "Exit Fullscreen" : "Fullscreen";
+    window.dispatchEvent(new Event("resize"));
+  });
+})();
+</script>
+<script>
+(() => {
+  "use strict";
+
+  const canvas = document.getElementById("scene");
+  const ctx = canvas.getContext("2d", { alpha: false });
+  const btnChooseSapphire = document.getElementById("btnChooseSapphire");
+  const btnChooseTwist = document.getElementById("btnChooseTwist");
+  const btnWear = document.getElementById("btnWear");
+  const btnPose = document.getElementById("btnPose");
+  const captionPill = document.getElementById("captionPill");
+  const btnPause = document.getElementById("btnPause");
+  const btnMotion = document.getElementById("btnMotion");
+  const btnGlow = document.getElementById("btnGlow");
+  const btnReset = document.getElementById("btnReset");
+
+  const RAMP = " .'`^\",:;Il!i><~+_-?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$";
+  const RAMP_LEN = RAMP.length - 1;
+
+  const MOTION_MODES = [
+    { label: "Gentle", sway: 1.0, spin: 0.0 },
+    { label: "Orbit", sway: 1.2, spin: 0.35 },
+    { label: "Still", sway: 0.0, spin: 0.0 }
+  ];
+  const GLOW_MODES = [
+    { label: "Soft", amount: 1.0 },
+    { label: "Bright", amount: 1.65 },
+    { label: "Crisp", amount: 0.0 }
+  ];
+  const HAND_POSES = [
+    { label: "Diagonal Grace",  curlP: 0.14, curlR: 0.08, curlM: 0.06, curlI: 0.08, thumbTuck: 0.10, ax: 0.16, ay: -0.14, az: 0.92, offX: 0.08, offY: 0.05 },
+    { label: "Curled Showcase", curlP: 1.02, curlR: 0.84, curlM: 0.72, curlI: 0.14, thumbTuck: 0.18, ax: 0.18, ay: -0.68, az: 0.12, offX: 0.02, offY: 0.02 }
+  ];
+
+  const BUILD_DURATION = 1.35;
+  const FLY_DURATION = 1.65;
+  const POSE_OUT_DURATION = 0.80;
+
+  let activeRing = "sapphire"; // "sapphire" | "twist"
+  let stage = "solo"; // "solo" | "building" | "flying" | "worn" | "pose-out"
+  let stageTime = 0;
+  let motionIdx = 0;
+  let glowIdx = 0;
+  let poseIdx = 0;
+  let pendingPoseIdx = 0;
+  const curPose = { ...HAND_POSES[0] };
+  let paused = false;
+  let simTime = 0;
+  let lastTs = performance.now();
+
+  let targetYaw = 0;
+  let targetPitch = 0;
+  let currentYaw = 0;
+  let currentPitch = 0;
+  let targetZoom = 1.0;
+  let currentZoom = 1.0;
+  let isDragging = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragStartYaw = 0;
+  let dragStartPitch = 0;
+
+  function updateCaptionAndWearBtn() {
+    const ringName = activeRing === "sapphire" ? "Royal Sapphire Ring" : "Diamond Twisted Ring";
+    btnPose.classList.toggle("visible", stage !== "solo");
+    btnPose.disabled = stage !== "worn";
+    if (stage === "solo") {
+      btnWear.textContent = "Wear the ring";
+      btnWear.disabled = false;
+      btnWear.classList.remove("is-worn");
+      captionPill.textContent = `${ringName} · Drag to orbit · Scroll to zoom`;
+    } else if (stage === "pose-out") {
+      btnWear.textContent = "Switching pose...";
+      btnWear.disabled = true;
+      btnWear.classList.remove("is-worn");
+      captionPill.textContent = `${ringName} · Switching to ${HAND_POSES[pendingPoseIdx].label}...`;
+    } else if (stage === "building") {
+      btnWear.textContent = "Building her hand...";
+      btnWear.disabled = true;
+      btnWear.classList.remove("is-worn");
+      captionPill.textContent = `${ringName} · Building ${HAND_POSES[poseIdx].label}...`;
+    } else if (stage === "flying") {
+      btnWear.textContent = "Sliding onto her finger...";
+      btnWear.disabled = true;
+      btnWear.classList.remove("is-worn");
+      captionPill.textContent = `${ringName} · Sliding onto left ring finger...`;
+    } else {
+      btnWear.textContent = "Take off ring";
+      btnWear.disabled = false;
+      btnWear.classList.add("is-worn");
+      captionPill.textContent = `Wearing: ${ringName} · Pose: ${HAND_POSES[poseIdx].label}`;
+    }
+  }
+
+  function setRing(ring) {
+    activeRing = ring;
+    const isSapphire = ring === "sapphire";
+    btnChooseSapphire.classList.toggle("active", isSapphire);
+    btnChooseSapphire.setAttribute("aria-pressed", String(isSapphire));
+    btnChooseTwist.classList.toggle("active", !isSapphire);
+    btnChooseTwist.setAttribute("aria-pressed", String(!isSapphire));
+    updateCaptionAndWearBtn();
+  }
+
+  btnChooseSapphire.addEventListener("click", () => setRing("sapphire"));
+  btnChooseTwist.addEventListener("click", () => setRing("twist"));
+  btnPose.addEventListener("click", () => {
+    if (stage !== "worn") return;
+    pendingPoseIdx = (poseIdx + 1) % HAND_POSES.length;
+    btnPose.textContent = "Pose: " + HAND_POSES[pendingPoseIdx].label;
+    stage = "pose-out";
+    stageTime = 0;
+    if (paused) {
+      paused = false;
+      btnPause.textContent = "Pause";
+    }
+    updateCaptionAndWearBtn();
+  });
+  btnWear.addEventListener("click", () => {
+    if (stage === "solo") {
+      resetView();
+      stage = "building";
+      stageTime = 0;
+      if (paused) {
+        paused = false;
+        btnPause.textContent = "Pause";
+      }
+      updateCaptionAndWearBtn();
+    } else if (stage === "worn") {
+      resetView();
+      stage = "solo";
+      stageTime = 0;
+      updateCaptionAndWearBtn();
+    }
+  });
+
+  function resetView() {
+    targetYaw = 0;
+    targetPitch = 0;
+    targetZoom = 1.0;
+  }
+
+  canvas.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 && e.pointerType === "mouse") return;
+    isDragging = true;
+    dragStartX = e.clientX;
+    dragStartY = e.clientY;
+    dragStartYaw = targetYaw;
+    dragStartPitch = targetPitch;
+    canvas.classList.add("dragging");
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    if (!isDragging) return;
+    const dx = e.clientX - dragStartX;
+    const dy = e.clientY - dragStartY;
+    targetYaw = dragStartYaw + dx * 0.0085;
+    targetPitch = dragStartPitch + dy * 0.0085;
+  });
+
+  function endDrag(e) {
+    if (!isDragging) return;
+    isDragging = false;
+    canvas.classList.remove("dragging");
+    try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+  }
+  canvas.addEventListener("pointerup", endDrag);
+  canvas.addEventListener("pointercancel", endDrag);
+
+  canvas.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const factor = e.deltaY > 0 ? 0.92 : 1.08;
+    targetZoom = Math.max(0.55, Math.min(2.8, targetZoom * factor));
+  }, { passive: false });
+
+  canvas.addEventListener("dblclick", resetView);
+  btnReset.addEventListener("click", resetView);
+
+  btnPause.addEventListener("click", () => {
+    paused = !paused;
+    btnPause.textContent = paused ? "Play" : "Pause";
+  });
+  btnMotion.addEventListener("click", () => {
+    motionIdx = (motionIdx + 1) % MOTION_MODES.length;
+    btnMotion.textContent = "Motion: " + MOTION_MODES[motionIdx].label;
+  });
+  btnGlow.addEventListener("click", () => {
+    glowIdx = (glowIdx + 1) % GLOW_MODES.length;
+    btnGlow.textContent = "Glow: " + GLOW_MODES[glowIdx].label;
+  });
+
+  // Grid metrics
+  let DPR = Math.min(1.5, window.devicePixelRatio || 1);
+  let W = 1280;
+  let H = 720;
+  let FONT_SIZE = 6.5;
+  let FONT = "";
+  let CW = 5;
+  let CH = 8;
+  let COLS = 200;
+  let ROWS = 90;
+  let soloBgGrad = null;
+  let handBgGrad = null;
+
+  function makeGlowSprite(innerColor) {
+    const c = document.createElement("canvas");
+    c.width = 48;
+    c.height = 48;
+    const gctx = c.getContext("2d");
+    const rg = gctx.createRadialGradient(24, 24, 0, 24, 24, 24);
+    rg.addColorStop(0, innerColor);
+    rg.addColorStop(1, "rgba(0, 0, 0, 0)");
+    gctx.fillStyle = rg;
+    gctx.fillRect(0, 0, 48, 48);
+    return c;
+  }
+  const GLOW_SPRITES = [
+    makeGlowSprite("rgba(255, 255, 255, 0.78)"),
+    makeGlowSprite("rgba(186, 230, 253, 0.68)"),
+    makeGlowSprite("rgba(125, 211, 252, 0.55)")
+  ];
+
+  function resize() {
+    DPR = Math.min(1.5, window.devicePixelRatio || 1);
+    const rect = canvas.parentElement ? canvas.parentElement.getBoundingClientRect() : null;
+    W = Math.max(320, Math.floor((rect && rect.width) || 1280));
+    H = Math.max(420, Math.floor((rect && rect.height) || 740));
+    canvas.width = Math.floor(W * DPR);
+    canvas.height = Math.floor(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+    FONT_SIZE = W < 520 ? 5.5 : 6.5;
+    FONT = `600 ${FONT_SIZE}px ui-monospace, SFMono-Regular, Menlo, Consolas, "Courier New", monospace`;
+    ctx.font = FONT;
+    CW = Math.max(3.6, ctx.measureText("M").width * 0.94);
+    CH = Math.round(FONT_SIZE * 1.08);
+
+    COLS = Math.floor(W / CW);
+    ROWS = Math.floor(H / CH);
+
+    const rad = Math.min(W, H) * 0.65;
+    soloBgGrad = ctx.createRadialGradient(W * 0.5, H * 0.45, 10, W * 0.5, H * 0.45, rad);
+    soloBgGrad.addColorStop(0, "rgba(28, 52, 110, 0.24)");
+    soloBgGrad.addColorStop(0.50, "rgba(22, 16, 26, 0.16)");
+    soloBgGrad.addColorStop(1, "rgba(6, 8, 13, 0)");
+
+    handBgGrad = ctx.createRadialGradient(W * 0.5, H * 0.45, 10, W * 0.5, H * 0.45, rad);
+    handBgGrad.addColorStop(0, "rgba(72, 54, 62, 0.24)");
+    handBgGrad.addColorStop(0.50, "rgba(22, 16, 26, 0.16)");
+    handBgGrad.addColorStop(1, "rgba(6, 8, 13, 0)");
+
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  // Floating romantic ASCII sparkles
+  const SPARKLE_GLYPHS = ["♥", "<3", "+", "♡", "✦", "·", "+"];
+  const sparkles = Array.from({ length: 20 }, (_, i) => {
+    const angle = (i / 20) * Math.PI * 2 + (i % 3) * 0.4;
+    const radius = 0.36 + ((i * 37) % 100) / 260;
+    return {
+      glyph: SPARKLE_GLYPHS[i % SPARKLE_GLYPHS.length],
+      baseX: 0.5 + Math.cos(angle) * radius * 1.18,
+      baseY: 0.5 + Math.sin(angle) * radius * 0.92,
+      phase: i * 1.37,
+      speed: 0.45 + (i % 5) * 0.14,
+      drift: 0.012 + (i % 4) * 0.006,
+      size: i % 5 === 0 ? 13 : (i % 3 === 0 ? 11 : 9),
+      bright: i % 4 === 0
+    };
+  });
+
+  // Sapphire ring geometry constants (exact match to SapphireRingASCII.html)
+  const SAPPHIRE_DIAMONDS = [
+    [0.0, 0.54, 1.00, 0.054],   // Top tip (12 o'clock)
+    [0.0, -0.46, 1.00, 0.054],  // Bottom tip (6 o'clock)
+    [-0.30, 0.27, 1.02, 0.048], // Upper-left kite edge
+    [0.30, 0.27, 1.02, 0.048],  // Upper-right kite edge
+    [-0.30, -0.19, 1.02, 0.048],// Lower-left kite edge
+    [0.30, -0.19, 1.02, 0.048], // Lower-right kite edge
+    [-0.78, 0.04, 0.69, 0.052], // Left split-shank shoulder
+    [0.78, 0.04, 0.69, 0.052]   // Right split-shank shoulder
+  ];
+  const SAPPHIRE_PRONGS = [
+    [0.0, 0.39, 1.15, 0.024],
+    [0.0, -0.31, 1.15, 0.024],
+    [-0.35, 0.04, 1.15, 0.024],
+    [0.35, 0.04, 1.15, 0.024]
+  ];
+  const TWIST_PRONGS = [
+    [0.0, 0.225, 1.13, 0.033],
+    [0.0, -0.225, 1.13, 0.033],
+    [-0.225, 0.0, 1.13, 0.033],
+    [0.225, 0.0, 1.13, 0.033]
+  ];
+
+  // Ring placement on the girl's slender LEFT RING FINGER (snug fit around r=0.065 finger)
+  const RING_CENTER_X = -0.114;
+  const RING_CENTER_Y = 0.245;
+  const RING_CENTER_Z = -0.010;
+  const RING_TILT_Z = 0.017;
+  const RING_SCALE = 0.095;
+  const RING_COS_Z = Math.cos(-RING_TILT_Z);
+  const RING_SIN_Z = Math.sin(-RING_TILT_Z);
+
+  function rotateX(x, y, z, c, s) { return [x, y * c - z * s, y * s + z * c]; }
+  function rotateY(x, y, z, c, s) { return [x * c + z * s, y, -x * s + z * c]; }
+  function rotateZ(x, y, z, c, s) { return [x * c - y * s, x * s + y * c, z]; }
+
+  function smoothstep(edge0, edge1, x) {
+    const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+    return t * t * (3 - 2 * t);
+  }
+
+  function smin(a, b, k) {
+    const h = Math.max(k - Math.abs(a - b), 0.0) / k;
+    return Math.min(a, b) - h * h * k * 0.25;
+  }
+
+  function sdCapsule(px, py, pz, ax, ay, az, bx, by, bz, ra, rb) {
+    const pax = px - ax, pay = py - ay, paz = pz - az;
+    const bax = bx - ax, bay = by - ay, baz = bz - az;
+    const baDot = bax * bax + bay * bay + baz * baz;
+    const t = Math.max(0, Math.min(1, (pax * bax + pay * bay + paz * baz) / baDot));
+    const dx = pax - bax * t;
+    const dy = pay - bay * t;
+    const dz = paz - baz * t;
+    return Math.hypot(dx, dy, dz) - (ra + (rb - ra) * t);
+  }
+
+  // Slender, anatomically sculpted girl's left hand SDF
+  // Dorsal view (+Z = back of hand, +Y = fingers, -X = pinky side, +X = thumb side)
+  // Returns [dist, matId] where 3 = skin, 4 = natural almond nail
+  function mapHand(px, py, pz) {
+    // 1. Slender tapered wrist & distal forearm + subtle ulnar styloid contour
+    let d = sdCapsule(px, py, pz, 0.0, -1.48, -0.042, 0.0, -0.60, -0.014, 0.202, 0.242);
+    const ulnarBump = Math.hypot(px + 0.175, (py + 0.63) * 0.85, (pz - 0.018) * 1.4) - 0.042;
+    d = smin(d, ulnarBump, 0.055);
+
+    // 2. Sculpted metacarpal palm with natural dorsal arch & tendon ridges
+    const palmT = smoothstep(-0.72, 0.02, py);
+    const palmHalfW = 0.212 + palmT * 0.128;
+    const archZ = 0.018 * Math.exp(-Math.pow((px - 0.04) / 0.26, 2));
+    const palmZThick = 0.084 - palmT * 0.014;
+    const qpx = Math.max(0, Math.abs(px) - palmHalfW);
+    const qpy = Math.max(0, Math.abs(py + 0.34) - 0.36);
+    const qpz = Math.max(0, Math.abs(pz + 0.022 - archZ) - palmZThick);
+    let palmBox = Math.hypot(qpx, qpy, qpz) - 0.050;
+
+    // Dorsal extensor tendon ridges + soft anatomical hollows
+    if (py > -0.65 && py < 0.08 && pz > -0.03) {
+      const tendonMask = smoothstep(-0.62, -0.28, py) * (1.0 - smoothstep(-0.04, 0.08, py));
+      const tPinky = Math.exp(-Math.pow((px + 0.285 - py * 0.045) / 0.026, 2));
+      const tRing  = Math.exp(-Math.pow((px + 0.102 - py * 0.018) / 0.028, 2));
+      const tMid   = Math.exp(-Math.pow((px - 0.108 + py * 0.012) / 0.030, 2));
+      const tIdx   = Math.exp(-Math.pow((px - 0.305 + py * 0.035) / 0.028, 2));
+      const tendonRidge = (tPinky * 0.72 + tRing * 0.98 + tMid * 1.12 + tIdx * 0.92) * tendonMask;
+      palmBox -= tendonRidge * 0.011;
+      // Subtle inter-metacarpal valleys & web-space contour
+      const webHollow = Math.exp(-Math.pow((px - 0.35) / 0.095, 2) - Math.pow((py + 0.22) / 0.15, 2));
+      palmBox += webHollow * 0.012;
+    }
+    d = smin(d, palmBox, 0.125);
+
+    // MCP knuckle prominences across the back of the hand
+    const knuckles = [
+      [-0.31, -0.01, 0.024, 0.042],
+      [-0.11,  0.03, 0.028, 0.046],
+      [ 0.11,  0.05, 0.031, 0.049],
+      [ 0.325, 0.02, 0.028, 0.046]
+    ];
+    for (let i = 0; i < knuckles.length; i++) {
+      const k = knuckles[i];
+      const kd = Math.hypot(px - k[0], (py - k[1]) * 0.85, (pz - k[2]) * 1.35) - k[3];
+      d = smin(d, kd, 0.030);
+    }
+
+    // 3. Four long, slender, 3-segment articulated fingers with real angular joint rotation
+    // Proximal base of left ring finger stays anchored so the ring locks cleanly in every pose
+    const cP = curPose.curlP, cR = curPose.curlR, cM = curPose.curlM, cI = curPose.curlI, tT = curPose.thumbTuck;
+
+    // Pinky (-X)
+    const pA1 = cP * 0.88, pA2 = cP * 1.55;
+    const p2y = 0.23 + 0.24 * Math.cos(pA1), p2z = -0.014 - 0.24 * Math.sin(pA1);
+    const p3y = p2y + 0.22 * Math.cos(pA2),  p3z = p2z - 0.22 * Math.sin(pA2);
+    const fPinky = smin(
+      smin(
+        sdCapsule(px, py, pz, -0.31, -0.02, -0.01, -0.335, 0.23, -0.014, 0.064, 0.055),
+        sdCapsule(px, py, pz, -0.335, 0.23, -0.014, -0.355, p2y, p2z, 0.055, 0.047),
+        0.016
+      ),
+      sdCapsule(px, py, pz, -0.355, p2y, p2z, -0.37, p3y, p3z, 0.047, 0.038),
+      0.016
+    );
+
+    // Left Ring Finger (2nd from left — ring sits at y = 0.245 on proximal phalanx)
+    const rA1 = cR * 0.85, rA2 = cR * 1.52;
+    const r2y = 0.39 + 0.32 * Math.cos(rA1), r2z = -0.010 - 0.32 * Math.sin(rA1);
+    const r3y = r2y + 0.28 * Math.cos(rA2),  r3z = r2z - 0.28 * Math.sin(rA2);
+    const fRing = smin(
+      smin(
+        sdCapsule(px, py, pz, -0.11, 0.03, -0.01, -0.116, 0.39, -0.010, 0.070, 0.061),
+        sdCapsule(px, py, pz, -0.116, 0.39, -0.010, -0.123, r2y, r2z, 0.061, 0.052),
+        0.016
+      ),
+      sdCapsule(px, py, pz, -0.123, r2y, r2z, -0.128, r3y, r3z, 0.052, 0.042),
+      0.016
+    );
+
+    // Middle Finger (longest)
+    const mA1 = cM * 0.86, mA2 = cM * 1.52;
+    const m2y = 0.45 + 0.36 * Math.cos(mA1), m2z = -0.005 - 0.36 * Math.sin(mA1);
+    const m3y = m2y + 0.32 * Math.cos(mA2),  m3z = m2z - 0.32 * Math.sin(mA2);
+    const fMid = smin(
+      smin(
+        sdCapsule(px, py, pz, 0.11, 0.05, 0.0, 0.116, 0.45, -0.005, 0.075, 0.065),
+        sdCapsule(px, py, pz, 0.116, 0.45, -0.005, 0.121, m2y, m2z, 0.065, 0.055),
+        0.016
+      ),
+      sdCapsule(px, py, pz, 0.121, m2y, m2z, 0.125, m3y, m3z, 0.055, 0.044),
+      0.016
+    );
+
+    // Index Finger (longer, graceful radial splay)
+    const iA1 = cI * 0.78, iA2 = cI * 1.38;
+    const i2y = 0.39 + 0.33 * Math.cos(iA1), i2z = -0.015 - 0.33 * Math.sin(iA1);
+    const i3y = i2y + 0.29 * Math.cos(iA2),  i3z = i2z - 0.29 * Math.sin(iA2);
+    const fIdx = smin(
+      smin(
+        sdCapsule(px, py, pz, 0.325, 0.02, -0.01, 0.345, 0.39, -0.015, 0.073, 0.063),
+        sdCapsule(px, py, pz, 0.345, 0.39, -0.015, 0.362, i2y, i2z, 0.063, 0.053),
+        0.016
+      ),
+      sdCapsule(px, py, pz, 0.362, i2y, i2z, 0.376, i3y, i3z, 0.053, 0.042),
+      0.016
+    );
+
+    // Anatomically sculpted 3-segment thumb (CMC at wrist -> thenar/MCP -> IP -> curved distal tip)
+    const thenar = Math.hypot((px - 0.24) * 0.88, (py + 0.34) * 0.68, (pz + 0.020) * 1.15) - 0.122;
+    d = smin(d, thenar, 0.075);
+
+    const th0x = 0.38 - tT * 0.02, th0y = -0.22,             th0z = -0.015 - tT * 0.015;
+    const th1x = 0.52 - tT * 0.05, th1y =  0.04 - tT * 0.02, th1z = -0.015 - tT * 0.030;
+    const th2x = 0.53 - tT * 0.08, th2y =  0.27 - tT * 0.03, th2z = -0.018 - tT * 0.045;
+    const fThumb = smin(
+      smin(
+        sdCapsule(px, py, pz, 0.16, -0.58, -0.018, th0x, th0y, th0z, 0.112, 0.078),
+        sdCapsule(px, py, pz, th0x, th0y, th0z, th1x, th1y, th1z, 0.075, 0.060),
+        0.040
+      ),
+      sdCapsule(px, py, pz, th1x, th1y, th1z, th2x, th2y, th2z, 0.060, 0.043),
+      0.024
+    );
+
+    d = smin(d, fPinky, 0.032);
+    d = smin(d, fRing, 0.032);
+    d = smin(d, fMid, 0.032);
+    d = smin(d, fIdx, 0.032);
+    d = smin(d, fThumb, 0.068);
+
+    // Subtle dorsal PIP & DIP joint fullness for realistic finger silhouettes
+    const joints = [
+      [-0.335, 0.23, -0.004, 0.052], [-0.355, p2y, p2z + 0.008, 0.044],
+      [-0.116, 0.39, 0.000, 0.058],  [-0.123, r2y, r2z + 0.008, 0.049],
+      [ 0.116, 0.45, 0.005, 0.062],  [ 0.121, m2y, m2z + 0.008, 0.052],
+      [ 0.345, 0.39, -0.005, 0.059], [ 0.362, i2y, i2z + 0.008, 0.050]
+    ];
+    for (let i = 0; i < joints.length; i++) {
+      const j = joints[i];
+      const jd = Math.hypot(px - j[0], (py - j[1]) * 1.1, pz - j[2]) - j[3];
+      d = smin(d, jd, 0.014);
+    }
+
+    // 4. Natural, glossy almond-shaped nails oriented flush to each curved fingertip (including thumb)
+    const nailSpecs = [
+      [-0.37, p3y, p3z, pA2, 0.028, 0.058],
+      [-0.128, r3y, r3z, rA2, 0.031, 0.066],
+      [ 0.125, m3y, m3z, mA2, 0.033, 0.069],
+      [ 0.376, i3y, i3z, iA2, 0.031, 0.066],
+      [th2x + 0.008, th2y + 0.006, th2z + 0.006, 0.16, 0.028, 0.048]
+    ];
+    let minNail = 1e9;
+    for (let i = 0; i < nailSpecs.length; i++) {
+      const ns = nailSpecs[i];
+      const dx = px - ns[0], dy = py - ns[1], dz = pz - ns[2];
+      const ca = Math.cos(ns[3]), sa = Math.sin(ns[3]);
+      const along = dy * ca - dz * sa;
+      const up = dy * sa + dz * ca;
+      const nd = Math.hypot(dx / ns[4], (along + 0.012) / ns[5], (up - 0.035) / 0.014) - 1.0;
+      const ndScaled = nd * 0.014;
+      if (ndScaled < minNail) minNail = ndScaled;
+    }
+
+    // 5. Detailed monarch-silhouette blush butterfly perched on the index fingertip
+    let bfBodyDist = 1e9;
+    let bfWingDist = 1e9;
+    const bfx = 0.376 + 0.045;
+    const bfy = i3y + 0.014;
+    const bfz = i3z + 0.064;
+    const bdx = px - bfx, bdy = py - bfy, bdz = pz - bfz;
+    if (bdx * bdx + bdy * bdy + bdz * bdz < 0.18) {
+      // Tilt butterfly gently to perch along the index finger
+      const [lx, ly, lz] = rotateZ(bdx, bdy, bdz, 0.92, -0.39);
+      const [bx, by, bz] = rotateX(lx, ly, lz, 0.94, 0.34);
+
+      // Tapered abdomen, thorax, head & delicate curved antennae
+      const abdomen = sdCapsule(bx, by, bz, 0.0, -0.072, -0.006, 0.0, -0.008, 0.004, 0.0055, 0.0115);
+      const thorax = sdCapsule(bx, by, bz, 0.0, -0.008, 0.004, 0.0, 0.038, 0.012, 0.0125, 0.0135);
+      const head = Math.hypot(bx, by - 0.052, bz - 0.013) - 0.0115;
+      const absBx = Math.abs(bx);
+      const antStem = sdCapsule(absBx, by, bz, 0.005, 0.058, 0.016, 0.022, 0.098, 0.034, 0.0028, 0.0022);
+      const antTip = Math.hypot(absBx - 0.023, by - 0.100, bz - 0.035) - 0.0042;
+      bfBodyDist = smin(smin(abdomen, thorax, 0.006), head, 0.006);
+      bfBodyDist = Math.min(bfBodyDist, antStem, antTip);
+
+      // Symmetrical fluttering wings with sweeping forewing & scalloped hindwing
+      const flap = 0.40 + Math.sin(simTime * 3.1) * 0.24;
+      const cf = Math.cos(flap), sf = Math.sin(flap);
+      const absX = Math.abs(bx) - 0.008;
+      const wx = absX * cf + bz * sf;
+      const wz = -absX * sf + bz * cf;
+      const wy = by;
+
+      const fux = wx * 0.90 + wy * 0.44;
+      const fuy = wy * 0.90 - wx * 0.44;
+      const scallop = 0.003 * Math.sin(wy * 95.0);
+      const foreWing = (Math.hypot((fux - 0.118) / 0.126, (fuy - 0.006) / 0.072, wz / 0.0065) - 1.0) * 0.0065 + scallop * 0.4;
+      const hindWing = (Math.hypot((wx - 0.074) / 0.082, (wy + 0.048) / 0.064, wz / 0.0065) - 1.0) * 0.0065 + scallop * 0.5;
+      bfWingDist = smin(foreWing, hindWing, 0.014);
+    }
+
+    if (bfBodyDist < d && bfBodyDist < minNail && bfBodyDist < bfWingDist) {
+      return [bfBodyDist, 8];
+    }
+    if (bfWingDist < d && bfWingDist < minNail) {
+      return [bfWingDist, 7];
+    }
+    if (minNail < d) {
+      return [minNail, 4];
+    }
+    return [d, 3];
+  }
+
+  // Ring SDF in local ring coordinates (band in XZ, crown at +Z)
+  function mapSapphireRingLocal(px, py, pz) {
+    const R = 1.05;
+    const radXZ = Math.hypot(px, pz);
+    const qx = radXZ - R;
+    const absX = Math.abs(px);
+
+    let bandDist;
+    if (pz > 0.42 && absX > 0.34 && absX < 0.88) {
+      const tSpan = (absX - 0.34) / 0.54;
+      const arch = Math.sin(tSpan * Math.PI) * 0.145;
+      const swirlWave = Math.sin(tSpan * Math.PI * 2.0) * 0.062;
+      const dTop = Math.hypot(qx, py - (0.04 + arch)) - 0.014;
+      const dBot = Math.hypot(qx, py - (0.04 - arch)) - 0.014;
+      const dSwirlA = Math.hypot(qx, py - (0.04 + swirlWave)) - 0.011;
+      const dSwirlB = Math.hypot(qx, py - (0.04 - swirlWave)) - 0.011;
+      bandDist = Math.min(dTop, dBot, dSwirlA, dSwirlB);
+    } else {
+      const qy = py * 0.94;
+      bandDist = Math.hypot(Math.max(Math.abs(qx) - 0.014, 0), Math.max(Math.abs(qy) - 0.024, 0)) - 0.022;
+    }
+
+    const cyG = py - 0.04;
+    const czG = pz - 0.99;
+    const uF = (px + cyG) * 0.7071;
+    const vF = (cyG - px) * 0.7071;
+    const sqRing = Math.abs(Math.max(Math.abs(uF), Math.abs(vF)) - 0.335);
+    let filigreeDist = Math.hypot(sqRing, czG) - 0.013;
+
+    for (let i = 0; i < SAPPHIRE_DIAMONDS.length; i++) {
+      const d = SAPPHIRE_DIAMONDS[i];
+      const ringR = d[3] + (i === 0 || i === 1 ? 0.022 : 0.019);
+      const bez = Math.hypot(Math.abs(Math.hypot(px - d[0], py - d[1]) - ringR), pz - d[2]) - 0.010;
+      if (bez < filigreeDist) filigreeDist = bez;
+    }
+
+    // 4 delicate C-scroll filigree curls between tip diamonds & diagonal halo stones
+    const curls = [
+      [-0.16, 0.41, 0.99, 0.062],
+      [0.16, 0.41, 0.99, 0.062],
+      [-0.16, -0.33, 0.99, 0.062],
+      [0.16, -0.33, 0.99, 0.062]
+    ];
+    for (let i = 0; i < curls.length; i++) {
+      const cr = curls[i];
+      const cRing = Math.hypot(Math.abs(Math.hypot(px - cr[0], py - cr[1]) - cr[3]), pz - cr[2]) - 0.010;
+      if (cRing < filigreeDist) filigreeDist = cRing;
+    }
+    if (filigreeDist < bandDist) bandDist = filigreeDist;
+
+    for (let i = 0; i < SAPPHIRE_PRONGS.length; i++) {
+      const p = SAPPHIRE_PRONGS[i];
+      const pd = Math.hypot(px - p[0], py - p[1], pz - p[2]) - p[3];
+      if (pd < bandDist) bandDist = pd;
+    }
+
+    let minD = bandDist;
+    let mat = 0;
+
+    for (let i = 0; i < SAPPHIRE_DIAMONDS.length; i++) {
+      const d = SAPPHIRE_DIAMONDS[i];
+      const dx = px - d[0], dy = py - d[1], dz = pz - d[2];
+      const dist = (i === 0 || i === 1)
+        ? Math.hypot(dx, dy, dz) - d[3] * 1.06
+        : Math.hypot(dx, dy, dz) - d[3];
+      if (dist < minD) { minD = dist; mat = 2; }
+    }
+
+    const gx = px, gy = py - 0.04, gz = pz - 1.11;
+    const u = (gx + gy) * 0.7071, v = (gy - gx) * 0.7071;
+    const cushionUV = Math.pow(Math.pow(Math.abs(u), 2.8) + Math.pow(Math.abs(v), 2.8), 1 / 2.8);
+    const maxUV = Math.max(Math.abs(u), Math.abs(v));
+    const kiteMix = cushionUV * 0.65 + maxUV * 0.35;
+    const crownTaper = gz > 0 ? Math.max(0.156, 0.290 - gz * 0.62) : Math.max(0.020, 0.290 + gz * 1.14);
+    const gemDist = Math.max(kiteMix - crownTaper, gz - 0.212, -gz - 0.23);
+    if (gemDist < minD) { minD = gemDist; mat = 1; }
+
+    return [minD, mat];
+  }
+
+  function mapTwistRingLocal(px, py, pz) {
+    const R = 1.05;
+    const radXZ = Math.hypot(px, pz);
+    const qx = radXZ - R;
+    const theta = Math.atan2(px, pz);
+
+    let bandDist = 1e9;
+    if (Math.abs(theta) > 1.05) {
+      const qy = py * 0.94;
+      bandDist = Math.hypot(Math.max(Math.abs(qx) - 0.014, 0), Math.max(Math.abs(qy) - 0.024, 0)) - 0.028;
+    }
+    if (theta > -1.25 && theta < 0.28) {
+      const t = (theta + 1.25) / 1.53;
+      const lift = smoothstep(0.0, 0.80, t) * 0.215;
+      const tipTaper = 1.0 - smoothstep(0.76, 1.0, t) * 0.48;
+      const rShift = smoothstep(0.20, 0.85, t) * 0.012;
+      const dArmA = Math.hypot((qx - rShift) * 1.05, (py - lift) * 0.92) - 0.040 * tipTaper;
+      if (dArmA < bandDist) bandDist = dArmA;
+    }
+    if (theta > -0.28 && theta < 1.25) {
+      const t = (1.25 - theta) / 1.53;
+      const drop = -smoothstep(0.0, 0.80, t) * 0.215;
+      const tipTaper = 1.0 - smoothstep(0.76, 1.0, t) * 0.48;
+      const rShift = smoothstep(0.20, 0.85, t) * 0.012;
+      const dArmB = Math.hypot((qx - rShift) * 1.05, (py - drop) * 0.92) - 0.040 * tipTaper;
+      if (dArmB < bandDist) bandDist = dArmB;
+    }
+
+    const rCenter = Math.hypot(px, py);
+    const colletRing = Math.hypot(Math.abs(rCenter - 0.175), pz - 1.00) - 0.022;
+    if (colletRing < bandDist) bandDist = colletRing;
+
+    for (let i = 0; i < TWIST_PRONGS.length; i++) {
+      const p = TWIST_PRONGS[i];
+      const pd = Math.hypot(px - p[0], py - p[1], pz - p[2]) - p[3];
+      if (pd < bandDist) bandDist = pd;
+    }
+
+    let minD = bandDist;
+    let mat = 0;
+
+    const gz = pz - 1.09;
+    const rXY = Math.hypot(px, py);
+    const dAng = Math.atan2(py, px);
+    const facetPoly = 0.965 + 0.035 * Math.cos(dAng * 8);
+    const maxR = (gz > 0
+      ? Math.max(0.11, 0.22 - gz * 0.78)
+      : Math.max(0.018, 0.22 + gz * 1.24)) * facetPoly;
+    const gemDist = Math.max(rXY - maxR, gz - 0.145, -gz - 0.19);
+    if (gemDist < minD) { minD = gemDist; mat = 5; } // 5 = Twist solitaire diamond
+
+    return [minD, mat];
+  }
+
+  let dynRingX = 0;
+  let dynRingY = 0;
+  let dynRingZ = 0;
+  let dynRingScale = 0.72;
+  let dynRingCosX = 1, dynRingSinX = 0;
+  let dynRingCosY = 1, dynRingSinY = 0;
+  let dynRingCosZ = 1, dynRingSinZ = 0;
+  let dynShowHand = false;
+  let dynHandRevealY = 99;
+
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+  function easeInOutCubic(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+
+  let _lx = 0, _ly = 0, _lz = 0;
+  let _sceneMat = 3;
+  let _nx = 0, _ny = 0, _nz = 1;
+  let rl00 = 1, rl01 = 0, rl02 = 0;
+  let rl10 = 0, rl11 = 1, rl12 = 0;
+  let rl20 = 0, rl21 = 0, rl22 = 1;
+  let dynRingInvScale = 1 / 0.72;
+
+  function updateRingLocalMatrix() {
+    dynRingInvScale = 1.0 / dynRingScale;
+    const cz = dynRingCosZ, sz = dynRingSinZ;
+    const cy = dynRingCosY, sy = dynRingSinY;
+    const cx = dynRingCosX, sx = dynRingSinX;
+    // R = Rx * Ry * Rz
+    rl00 = cy * cz;
+    rl01 = -cy * sz;
+    rl02 = sy;
+    rl10 = sx * sy * cz + cx * sz;
+    rl11 = -sx * sy * sz + cx * cz;
+    rl12 = -sx * cy;
+    rl20 = -cx * sy * cz + sx * sz;
+    rl21 = cx * sy * sz + sx * cz;
+    rl22 = cx * cy;
+  }
+
+  function toRingLocalFast(px, py, pz) {
+    const x = px - dynRingX;
+    const y = py - dynRingY;
+    const z = pz - dynRingZ;
+    _lx = (rl00 * x + rl01 * y + rl02 * z) * dynRingInvScale;
+    _ly = (rl10 * x + rl11 * y + rl12 * z) * dynRingInvScale;
+    _lz = (rl20 * x + rl21 * y + rl22 * z) * dynRingInvScale;
+  }
+
+  function mapSceneFast(px, py, pz) {
+    let hd = 1e9;
+    let hMat = 3;
+    if (dynShowHand) {
+      if (Math.abs(px) < 0.96 && py > -1.56 && py < 1.52 && Math.abs(pz) < 0.65) {
+        const hRes = mapHand(px, py, pz);
+        hd = hRes[0];
+        hMat = hRes[1];
+      } else {
+        const bx = Math.max(0, Math.abs(px) - 0.90);
+        const by = py < -1.50 ? (-1.50 - py) : (py > 1.46 ? (py - 1.46) : 0);
+        const bz = Math.max(0, Math.abs(pz) - 0.58);
+        hd = Math.hypot(bx, by, bz) + 0.04;
+      }
+      if (py > dynHandRevealY) {
+        hd = Math.max(hd, py - dynHandRevealY);
+      }
+    }
+
+    toRingLocalFast(px, py, pz);
+    const lx = _lx, ly = _ly, lz = _lz;
+
+    let rd = 1e9;
+    let rMat = 0;
+    const r2 = lx * lx + ly * ly + lz * lz;
+    if (r2 < 2.55) {
+      const res = activeRing === "sapphire"
+        ? mapSapphireRingLocal(lx, ly, lz)
+        : mapTwistRingLocal(lx, ly, lz);
+      rd = res[0] * dynRingScale - (dynShowHand ? 0.011 : 0.0);
+      rMat = res[1];
+    } else {
+      rd = (Math.sqrt(r2) - 1.45) * dynRingScale;
+    }
+
+    if (rd < hd) {
+      _sceneMat = rMat;
+      return rd;
+    }
+    _sceneMat = hMat;
+    return hd;
+  }
+
+  function calcNormalFast(px, py, pz) {
+    const e = 0.006;
+    const d0 = mapSceneFast(px, py, pz);
+    const nx = mapSceneFast(px + e, py, pz) - d0;
+    const ny = mapSceneFast(px, py + e, pz) - d0;
+    const nz = mapSceneFast(px, py, pz + e) - d0;
+    const inv = 1.0 / (Math.hypot(nx, ny, nz) || 1);
+    _nx = nx * inv;
+    _ny = ny * inv;
+    _nz = nz * inv;
+  }
+
+  let isInView = true;
+  let rafId = 0;
+  
+  function scheduleFrame() {
+    if (!rafId && isInView && !document.hidden) {
+      rafId = requestAnimationFrame(render);
+    }
+  }
+
+  function render(ts) {
+    rafId = 0;
+    if (!isInView || document.hidden) return;
+    scheduleFrame();
+
+    const dt = Math.min(0.05, (ts - lastTs) * 0.001);
+    lastTs = ts;
+    if (!paused) {
+      simTime += dt;
+      if (stage === "pose-out") {
+        stageTime += dt;
+        if (stageTime >= POSE_OUT_DURATION) {
+          poseIdx = pendingPoseIdx;
+          Object.assign(curPose, HAND_POSES[poseIdx]);
+          stage = "building";
+          stageTime = 0;
+          updateCaptionAndWearBtn();
+        }
+      } else if (stage === "building") {
+        stageTime += dt;
+        if (stageTime >= BUILD_DURATION) {
+          stage = "flying";
+          stageTime = 0;
+          updateCaptionAndWearBtn();
+        }
+      } else if (stage === "flying") {
+        stageTime += dt;
+        if (stageTime >= FLY_DURATION) {
+          stage = "worn";
+          stageTime = 0;
+          updateCaptionAndWearBtn();
+        }
+      } else if (stage === "worn") {
+        stageTime += dt;
+      }
+    }
+
+    currentYaw += (targetYaw - currentYaw) * 0.14;
+    currentPitch += (targetPitch - currentPitch) * 0.14;
+    currentZoom += (targetZoom - currentZoom) * 0.14;
+
+    const targetPose = HAND_POSES[poseIdx];
+    const poseLerp = 0.12;
+    curPose.curlP += (targetPose.curlP - curPose.curlP) * poseLerp;
+    curPose.curlR += (targetPose.curlR - curPose.curlR) * poseLerp;
+    curPose.curlM += (targetPose.curlM - curPose.curlM) * poseLerp;
+    curPose.curlI += (targetPose.curlI - curPose.curlI) * poseLerp;
+    curPose.thumbTuck += (targetPose.thumbTuck - curPose.thumbTuck) * poseLerp;
+    curPose.ax += (targetPose.ax - curPose.ax) * poseLerp;
+    curPose.ay += (targetPose.ay - curPose.ay) * poseLerp;
+    curPose.az += (targetPose.az - curPose.az) * poseLerp;
+    curPose.offX += (targetPose.offX - curPose.offX) * poseLerp;
+    curPose.offY += (targetPose.offY - curPose.offY) * poseLerp;
+
+    const motionScale = MOTION_MODES[motionIdx].sway;
+    const glowScale = GLOW_MODES[glowIdx].amount;
+
+    ctx.fillStyle = "#06080d";
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.fillStyle = stage === "solo" ? soloBgGrad : handBgGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Floating background sparkles
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    let lastSparkSize = -1;
+    for (let i = 0; i < sparkles.length; i++) {
+      const sp = sparkles[i];
+      const twinkle = 0.20 + 0.52 * (0.5 + 0.5 * Math.sin(simTime * sp.speed + sp.phase));
+      const sy = ((sp.baseY - simTime * sp.drift * 0.4) % 1.0 + 1.0) % 1.0;
+      const sx = sp.baseX + Math.sin(simTime * 0.6 + sp.phase) * 0.008;
+      if (sp.size !== lastSparkSize) {
+        ctx.font = `500 ${sp.size}px ui-monospace, Menlo, Consolas, monospace`;
+        lastSparkSize = sp.size;
+      }
+      ctx.fillStyle = sp.bright
+        ? `rgba(254, 240, 215, ${twinkle.toFixed(2)})`
+        : `rgba(244, 180, 205, ${(twinkle * 0.72).toFixed(2)})`;
+      ctx.fillText(sp.glyph, sx * W, sy * H);
+    }
+
+    const spinY = simTime * MOTION_MODES[motionIdx].spin;
+    const swayX = Math.sin(simTime * 0.72) * 0.028 * motionScale;
+    const swayY = Math.cos(simTime * 0.54) * 0.050 * motionScale;
+    const swayZ = Math.sin(simTime * 0.40) * 0.020 * motionScale;
+
+    let ax, ay, az, scale, centerCol, centerRow;
+    let ringRotX = 0, ringRotY = 0, ringRotZ = 0;
+
+    if (stage === "solo") {
+      dynShowHand = false;
+      dynHandRevealY = -99;
+      dynRingX = 0;
+      dynRingY = Math.sin(simTime * 1.6) * 0.025 * motionScale;
+      dynRingZ = 0;
+      dynRingScale = 1.0;
+      ringRotX = 0;
+      ringRotY = 0;
+      ringRotZ = 0;
+
+      ax = 0.36 + swayX + currentPitch;
+      ay = -0.08 + simTime * 0.48 + spinY + swayY + currentYaw;
+      az = 0.0 + swayZ;
+      scale = Math.min(W, H) * 0.48 * currentZoom;
+      centerCol = COLS * 0.50;
+      centerRow = ROWS * 0.50;
+    } else {
+      dynShowHand = true;
+      const wornZoomMix = stage === "worn"
+        ? easeInOutCubic(Math.min(1, stageTime / 1.15))
+        : (stage === "pose-out" ? 1.0 - easeInOutCubic(Math.min(1, stageTime / POSE_OUT_DURATION)) : 0);
+      ax = curPose.ax + swayX + currentPitch;
+      ay = curPose.ay + spinY + swayY + currentYaw;
+      az = curPose.az + swayZ;
+      scale = Math.min(W, H) * 0.45 * lerp(1.0, 1.72, wornZoomMix) * currentZoom;
+      centerCol = COLS * (0.50 + curPose.offX * lerp(0.55, 1.0, wornZoomMix));
+      centerRow = ROWS * (lerp(0.56, 0.60, wornZoomMix) + curPose.offY * wornZoomMix);
+
+      if (stage === "pose-out") {
+        const u = easeInOutCubic(Math.min(1, stageTime / POSE_OUT_DURATION));
+        dynHandRevealY = lerp(1.35, -1.55, u);
+        dynRingX = lerp(RING_CENTER_X, 0.58, u);
+        dynRingY = lerp(RING_CENTER_Y, 0.88, u) + Math.sin(u * Math.PI) * 0.16;
+        dynRingZ = lerp(RING_CENTER_Z, 0.42, u);
+        dynRingScale = lerp(RING_SCALE, 0.28, u);
+        ringRotX = lerp(0.0, 0.42, u);
+        ringRotY = u * 0.65;
+        ringRotZ = lerp(RING_TILT_Z, 0.16, u);
+      } else if (stage === "building") {
+        const p = easeOutCubic(Math.min(1, stageTime / BUILD_DURATION));
+        dynHandRevealY = -1.55 + p * 2.95;
+        dynRingX = 0.58;
+        dynRingY = 0.88 + Math.sin(simTime * 2.6) * 0.025;
+        dynRingZ = 0.42;
+        dynRingScale = 0.28;
+        ringRotX = 0.42;
+        ringRotY = simTime * 0.85;
+        ringRotZ = 0.16;
+      } else if (stage === "flying") {
+        dynHandRevealY = 99;
+        const u = Math.min(1, stageTime / FLY_DURATION);
+        if (u <= 0.58) {
+          const f = easeInOutCubic(u / 0.58);
+          dynRingX = lerp(0.58, -0.145, f);
+          dynRingY = lerp(0.88, 1.12, f) + Math.sin(f * Math.PI) * 0.24;
+          dynRingZ = lerp(0.42, -0.03, f);
+          dynRingScale = lerp(0.28, RING_SCALE, f);
+          ringRotX = lerp(0.42, 0.0, f);
+          ringRotY = lerp(0.35, 0.0, f) * (1 - f);
+          ringRotZ = lerp(0.16, RING_TILT_Z, f);
+        } else {
+          const s = easeInOutCubic((u - 0.58) / 0.42);
+          dynRingX = lerp(-0.145, RING_CENTER_X, s);
+          dynRingY = lerp(1.12, RING_CENTER_Y, s);
+          dynRingZ = lerp(-0.03, RING_CENTER_Z, s);
+          dynRingScale = RING_SCALE;
+          ringRotX = 0;
+          ringRotY = 0;
+          ringRotZ = RING_TILT_Z;
+        }
+      } else {
+        dynHandRevealY = 99;
+        dynRingX = RING_CENTER_X;
+        dynRingY = RING_CENTER_Y;
+        dynRingZ = RING_CENTER_Z;
+        dynRingScale = RING_SCALE;
+        ringRotX = 0;
+        ringRotY = 0;
+        ringRotZ = RING_TILT_Z;
+      }
+    }
+
+    dynRingCosX = Math.cos(-ringRotX); dynRingSinX = Math.sin(-ringRotX);
+    dynRingCosY = Math.cos(-ringRotY); dynRingSinY = Math.sin(-ringRotY);
+    dynRingCosZ = Math.cos(-ringRotZ); dynRingSinZ = Math.sin(-ringRotZ);
+    updateRingLocalMatrix();
+
+    const cx = Math.cos(-ax), sx = Math.sin(-ax);
+    const cy = Math.cos(-ay), sy = Math.sin(-ay);
+    const cz = Math.cos(-az), sz = Math.sin(-az);
+    // View matrix M = Rx(-ax) * Ry(-ay) * Rz(-az)
+    const m00 = cy * cz,              m01 = -cy * sz,             m02 = sy;
+    const m10 = sx * sy * cz + cx * sz, m11 = -sx * sy * sz + cx * cz, m12 = -sx * cy;
+    const m20 = -cx * sy * cz + sx * sz, m21 = cx * sy * sz + sx * cz, m22 = cx * cy;
+
+    // Inverse view matrix V = Rz(az) * Ry(ay) * Rx(ax) = M^T
+    const v00 = m00, v01 = m10, v02 = m20;
+    const v10 = m01, v11 = m11, v12 = m21;
+    const v20 = m02, v21 = m12, v22 = m22;
+
+    const lAngle = simTime * 1.1;
+    const lx1 = Math.cos(lAngle) * 0.42 - 0.30;
+    const ly1 = 0.68 + Math.sin(lAngle * 0.7) * 0.18;
+    const lz1 = 0.78;
+    const l1Inv = 1 / Math.hypot(lx1, ly1, lz1);
+    const L1x = lx1 * l1Inv, L1y = ly1 * l1Inv, L1z = lz1 * l1Inv;
+    const L2x = 0.62, L2y = -0.38, L2z = 0.68;
+
+    const camZ = 3.2;
+    const rox0 = m02 * camZ;
+    const roy0 = m12 * camZ;
+    const roz0 = m22 * camZ;
+    const cSph0 = rox0 * rox0 + roy0 * roy0 + roz0 * roz0 - 3.8;
+
+    const glowX = [];
+    const glowY = [];
+    const glowKind = [];
+    const glowRad = [];
+
+    ctx.font = FONT;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+
+    const maxSpanCols = Math.ceil((scale * 2.55) / CW);
+    const maxSpanRows = Math.ceil((scale * 2.25) / CH);
+    const cStart = Math.max(0, Math.floor(centerCol - maxSpanCols));
+    const cEnd = Math.min(COLS - 1, Math.ceil(centerCol + maxSpanCols));
+    const rStart = Math.max(0, Math.floor(centerRow - maxSpanRows));
+    const rEnd = Math.min(ROWS - 1, Math.ceil(centerRow + maxSpanRows));
+    let lastFill = "";
+
+    for (let r = rStart; r <= rEnd; r++) {
+      const pyScreen = (r - centerRow) * CH / scale;
+      for (let c = cStart; c <= cEnd; c++) {
+        const pxScreen = (c - centerCol) * CW / scale;
+
+        let dx0 = pxScreen, dy0 = -pyScreen, dz0 = -1.75;
+        const rdInv = 1 / Math.hypot(dx0, dy0, dz0);
+        dx0 *= rdInv; dy0 *= rdInv; dz0 *= rdInv;
+
+        const rdx = m00 * dx0 + m01 * dy0 + m02 * dz0;
+        const rdy = m10 * dx0 + m11 * dy0 + m12 * dz0;
+        const rdz = m20 * dx0 + m21 * dy0 + m22 * dz0;
+
+        const b = rox0 * rdx + roy0 * rdy + roz0 * rdz;
+        let hit = false;
+        let hitMat = 3;
+        let t = 1.4;
+
+        if (b * b - cSph0 >= 0) {
+          for (let step = 0; step < 30; step++) {
+            const d = mapSceneFast(rox0 + rdx * t, roy0 + rdy * t, roz0 + rdz * t);
+            if (d < 0.005) {
+              hit = true;
+              hitMat = _sceneMat;
+              break;
+            }
+            t += d * 0.88;
+            if (t > 5.6) break;
+          }
+        }
+
+        if (!hit) continue;
+
+        const hx = rox0 + rdx * t;
+        const hy = roy0 + rdy * t;
+        const hz = roz0 + rdz * t;
+        calcNormalFast(hx, hy, hz);
+
+        const vnx = v00 * _nx + v01 * _ny + v02 * _nz;
+        const vny = v10 * _nx + v11 * _ny + v12 * _nz;
+        const vnz = v20 * _nx + v21 * _ny + v22 * _nz;
+
+        const diff1 = Math.max(0, vnx * L1x + vny * L1y + vnz * L1z);
+        const diff2 = Math.max(0, vnx * L2x + vny * L2y + vnz * L2z);
+        const viewDot = Math.max(0, vnz);
+        const fresnel = Math.pow(1 - viewDot, 2.2);
+
+        let lum = 0;
+        let fill = "#cbd5e1";
+
+        if (hitMat === 3) {
+          // GIRL'S HAND SKIN: fair, cool-rosy porcelain tone with soft subsurface glow
+          const softSpec = Math.pow(Math.max(0, vnx * L1x + vny * L1y + vnz * L1z), 10) * 0.16;
+          const wristFade = smoothstep(-1.48, -0.86, hy);
+          const warmRim = Math.pow(1 - viewDot, 2.8) * (hy > -0.25 ? 0.36 : 0.18);
+          // Subtle contact shadow on the ring finger right beneath the worn ring
+          const ringDist = Math.hypot((hx - dynRingX) * 1.1, (hy - dynRingY) * 1.6, hz - dynRingZ);
+          const ringShadow = (stage === "worn" || stage === "flying") ? (1.0 - 0.32 * Math.exp(-ringDist * ringDist * 220.0)) : 1.0;
+          // Edge & inter-finger crevice occlusion so overlapping fingers separate cleanly
+          const edgeAO = 0.72 + 0.28 * Math.pow(viewDot, 0.55);
+          lum = Math.max(0.08, Math.min(1, (0.22 + diff1 * 0.54 + diff2 * 0.20 + warmRim + softSpec) * edgeAO * ringShadow * (0.48 + 0.52 * wristFade)));
+
+          if (lum > 0.84) fill = "#fff8f7";
+          else if (lum > 0.68) fill = "#f9e5e3";
+          else if (lum > 0.52) fill = "#f0d0cd";
+          else if (lum > 0.37) fill = "#dfb6b4";
+          else if (lum > 0.23) fill = "#c49594";
+          else if (lum > 0.12) fill = "#9b6e6f";
+          else fill = "#644346";
+        } else if (hitMat === 4) {
+          // NATURAL GLOSSY ALMOND NAILS
+          const nailSpec = Math.pow(Math.max(0, vnx * L1x + vny * L1y + vnz * L1z), 28);
+          const nailRim = Math.pow(1 - viewDot, 2.6) * 0.18;
+          lum = Math.min(1, 0.44 + diff1 * 0.34 + nailSpec * 0.62 + nailRim);
+          fill = lum > 0.82 ? "#fff5f7" : (lum > 0.64 ? "#f0d6dc" : "#dcb2ba");
+        } else if (hitMat === 7) {
+          // MONARCH-INSPIRED LUMINOUS BLUSH BUTTERFLY WINGS
+          const cI = curPose.curlI;
+          const iA1 = cI * 0.78, iA2 = cI * 1.38;
+          const i2y = 0.39 + 0.33 * Math.cos(iA1), i2z = -0.015 - 0.33 * Math.sin(iA1);
+          const i3y = i2y + 0.29 * Math.cos(iA2),  i3z = i2z - 0.29 * Math.sin(iA2);
+          const bdx = hx - (0.376 + 0.045), bdy = hy - (i3y + 0.014), bdz = hz - (i3z + 0.064);
+          const [lx, ly, lz] = rotateZ(bdx, bdy, bdz, 0.92, -0.39);
+          const [bx, by, bz] = rotateX(lx, ly, lz, 0.94, 0.34);
+          const flap = 0.40 + Math.sin(simTime * 3.1) * 0.24;
+          const cf = Math.cos(flap), sf = Math.sin(flap);
+          const absX = Math.abs(bx) - 0.008;
+          const wx = absX * cf + bz * sf;
+          const wy = by;
+
+          const fux = wx * 0.90 + wy * 0.44;
+          const fuy = wy * 0.90 - wx * 0.44;
+          const foreEll = Math.hypot((fux - 0.118) / 0.126, (fuy - 0.006) / 0.072);
+          const hindEll = Math.hypot((wx - 0.074) / 0.082, (wy + 0.048) / 0.064);
+          const wingEdge = Math.min(foreEll, hindEll);
+          const ang = Math.atan2(wy, Math.max(0.002, wx));
+
+          const isBorder = wingEdge > 0.78;
+          const isRimSpot = (wingEdge > 0.83 && Math.sin(ang * 24.0) > 0.60) ||
+                            (fux > 0.165 && Math.abs(fuy) < 0.045 && Math.sin(fuy * 115.0) > 0.52);
+          const isVein = (wx > 0.022 && Math.abs(Math.sin(ang * 7.5 + wx * 10.0)) < 0.12) ||
+                         (fux > 0.02 && Math.abs(Math.hypot(fux - 0.038, fuy) - 0.074) < 0.006);
+
+          if (isRimSpot) {
+            lum = 0.95;
+            fill = "#fff5f7";
+          } else if (isBorder || isVein) {
+            lum = Math.max(0.08, 0.14 + diff1 * 0.16);
+            fill = lum > 0.22 ? "#311834" : "#1a0e1d";
+          } else {
+            const wingRim = Math.pow(1 - viewDot, 2.0) * 0.28;
+            const wingSpec = Math.pow(Math.max(0, vnx * L1x + vny * L1y + vnz * L1z), 14) * 0.40;
+            const cellGrad = Math.min(1, Math.hypot(wx, wy) / 0.21);
+            lum = Math.max(0.28, Math.min(1, 0.40 + diff1 * 0.34 + diff2 * 0.16 + wingRim + wingSpec + cellGrad * 0.14));
+            if (lum > 0.86) fill = "#fff1f5";
+            else if (lum > 0.70) fill = "#fbcfe8";
+            else if (lum > 0.54) fill = "#f9a8d4";
+            else if (lum > 0.38) fill = "#fb7185";
+            else fill = "#e11d48";
+          }
+        } else if (hitMat === 8) {
+          // BUTTERFLY THORAX, HEAD & ANTENNAE (velvety dark plum with white monarch speckles)
+          const speckle = Math.sin(hx * 185.0 + hy * 210.0 + hz * 160.0) > 0.80;
+          if (speckle) {
+            lum = 0.88;
+            fill = "#f8fafc";
+          } else {
+            lum = Math.max(0.08, Math.min(0.75, 0.18 + diff1 * 0.40 + Math.pow(1 - viewDot, 2.0) * 0.18));
+            fill = lum > 0.40 ? "#381f38" : "#1c1020";
+          }
+        } else if (hitMat === 1) {
+          // DEEP ROYAL SAPPHIRE (in local ring coords)
+          toRingLocalFast(hx, hy, hz);
+          const lx = _lx, ly = _ly, lz = _lz;
+          const gx = lx, gy = ly - 0.04, gz = lz - 1.11;
+          const u = (gx + gy) * 0.7071, v = (gy - gx) * 0.7071;
+          const maxUV = Math.max(Math.abs(u), Math.abs(v));
+          const radUV = Math.hypot(u, v);
+
+          const inTable = maxUV < 0.156 && gz > 0.165;
+          const tableBevel = Math.exp(-Math.pow((maxUV - 0.156) / 0.022, 2)) * (gz > 0.12 ? 1.0 : 0.0);
+          const refractDot = Math.max(0, -vnx * L1x * 0.45 - vny * L1y * 0.45 + vnz * 0.75);
+          const coreDepth = Math.max(0, 1.0 - radUV * 3.1);
+          const internalBounce = Math.pow(refractDot, 3.0) * (0.35 + 0.65 * Math.min(1, radUV * 3.4));
+          const qPhase = (u > 0 ? 0.0 : 1.7) + (v > 0 ? 0.0 : 2.4);
+          const facetDir = (u * L1x + v * L1y) * 1.4;
+          const facetShimmer = Math.sin(simTime * 2.2 + qPhase + (u - v) * 4.5) * 0.11;
+          const starFlash = Math.pow(0.5 + 0.5 * Math.sin(simTime * 4.0 + u * 15.0 - v * 13.0), 10) * 0.45;
+          const spec = Math.pow(Math.max(0, vnx * L1x + vny * L1y + vnz * L1z), 30);
+          const rim = Math.pow(1 - viewDot, 2.4) * 0.24;
+
+          if (inTable) {
+            lum = 0.08 + coreDepth * 0.04 + internalBounce * 0.44 + diff1 * 0.22 + spec * 0.72 + facetShimmer * 0.6 + starFlash * 0.8;
+          } else {
+            lum = 0.10 + diff1 * 0.42 + diff2 * 0.16 + Math.max(0, facetDir) * 0.18 + internalBounce * 0.28 + tableBevel * 0.26 + rim + spec * 0.68 + facetShimmer + starFlash;
+          }
+          lum = Math.max(0.06, Math.min(1, lum));
+
+          if (spec > 0.62 || starFlash > 0.36) {
+            fill = "#e0f2fe";
+            if (glowScale > 0 && (spec > 0.72 || starFlash > 0.40)) {
+              glowX.push(c * CW); glowY.push(r * CH); glowKind.push(2); glowRad.push(8.5 * glowScale);
+            }
+          } else if (lum > 0.80) fill = "#7dd3fc";
+          else if (lum > 0.63) fill = "#38bdf8";
+          else if (lum > 0.45) fill = "#2563eb";
+          else if (lum > 0.28) fill = "#1d4ed8";
+          else if (lum > 0.17) fill = "#0f2d9c";
+          else if (lum > 0.11) fill = "#091962";
+          else fill = "#050e3c";
+        } else if (hitMat === 2) {
+          // SAPPHIRE HALO & ACCENT DIAMONDS
+          toRingLocalFast(hx, hy, hz);
+          const lx = _lx, ly = _ly, lz = _lz;
+          let bestIdx = 0, bestD2 = 1e9;
+          for (let i = 0; i < SAPPHIRE_DIAMONDS.length; i++) {
+            const d = SAPPHIRE_DIAMONDS[i];
+            const d2 = (lx - d[0]) * (lx - d[0]) + (ly - d[1]) * (ly - d[1]) + (lz - d[2]) * (lz - d[2]);
+            if (d2 < bestD2) { bestD2 = d2; bestIdx = i; }
+          }
+          const nd = SAPPHIRE_DIAMONDS[bestIdx];
+          const dlx = (lx - nd[0]) / (nd[3] || 0.1);
+          const dly = (ly - nd[1]) / (nd[3] || 0.1);
+          const dlz = (lz - nd[2]) / (nd[3] || 0.1);
+          const starAngle = Math.atan2(dly, dlx);
+          const sector8 = Math.floor((starAngle + Math.PI) / (Math.PI / 4));
+          const rad = Math.hypot(dlx, dly);
+          const starRidge = Math.abs(((starAngle + Math.PI) % (Math.PI / 4)) - Math.PI / 8) < 0.095;
+          const tableEdge = Math.abs(rad - 0.56) < 0.08;
+          const inTable = rad < 0.56 && dlz > 0.35;
+          const starHash = Math.sin(sector8 * 19.7 + bestIdx * 31.3 + Math.floor(dlz * 3.0) * 11.1) * 43758.5;
+          const facetBit = starHash - Math.floor(starHash);
+          const sparkleWave = 0.5 + 0.5 * Math.sin(simTime * 3.1 + sector8 * 1.8 + bestIdx * 0.9);
+          const dNoise = Math.sin(c * 19.3 + r * 31.7 + Math.floor(simTime * 6.0) * 0.42) * 43758.5;
+          const twinkle = dNoise - Math.floor(dNoise);
+          const mirrorSpec = Math.pow(Math.max(0, vnx * L1x + vny * L1y + vnz * L1z), 26);
+          const broadSpec = Math.pow(Math.max(0, diff1 * 0.85 + viewDot * 0.45), 7) * (0.65 + sparkleWave * 0.75);
+          const rimSheen = Math.pow(1 - viewDot, 2.3) * 0.25;
+          const fire = twinkle > 0.84 ? 0.42 : 0.0;
+
+          if (tableEdge || starRidge) lum = Math.min(1, 0.68 + broadSpec * 0.40 + mirrorSpec * 0.65 + fire);
+          else if (inTable) lum = Math.min(1, (0.60 + (dlx * 0.35 - dly * 0.28)) * 0.65 + diff1 * 0.22 + broadSpec * 0.35 + mirrorSpec * 0.75);
+          else lum = Math.min(1, 0.28 + diff1 * 0.24 + facetBit * 0.42 + broadSpec * 0.38 + mirrorSpec * 0.65 + rimSheen + fire);
+
+          if (mirrorSpec > 0.48 || lum > 0.88) {
+            fill = "#ffffff";
+            if (glowScale > 0 && (twinkle > 0.55 || tableEdge || mirrorSpec > 0.48)) {
+              glowX.push(c * CW); glowY.push(r * CH); glowKind.push(0); glowRad.push(11.5 * glowScale);
+            }
+          } else if (twinkle > 0.89 && lum > 0.66) {
+            fill = sector8 % 2 === 0 ? "#fef08a" : "#e9d5ff";
+            if (glowScale > 0) { glowX.push(c * CW); glowY.push(r * CH); glowKind.push(1); glowRad.push(10 * glowScale); }
+          } else if (lum > 0.68) {
+            fill = "#bae6fd";
+            if (glowScale > 0 && starRidge) { glowX.push(c * CW); glowY.push(r * CH); glowKind.push(2); glowRad.push(8.5 * glowScale); }
+          } else if (lum > 0.48) fill = "#7dd3fc";
+          else if (lum > 0.32) fill = "#38bdf8";
+          else fill = "#1e3a5f";
+        } else if (hitMat === 5) {
+          // TWISTED RING SOLITAIRE BRILLIANT DIAMOND
+          toRingLocalFast(hx, hy, hz);
+          const lx = _lx, ly = _ly, lz = _lz;
+          const rXY = Math.hypot(lx, ly);
+          const ang = Math.atan2(ly, lx);
+          const sector8 = Math.floor((ang + Math.PI) / (Math.PI / 4));
+          const sector16 = Math.floor((ang + Math.PI) / (Math.PI / 8));
+          const inTable = rXY < 0.118 && lz > 1.15;
+          const tableEdge = Math.abs(rXY - 0.118) < 0.016 && lz > 1.12;
+          const starRidge = Math.abs(Math.sin(ang * 4)) < 0.16;
+          const arrowShaft = Math.abs(Math.cos(ang * 4)) > 0.88 && rXY > 0.045 && rXY < 0.185;
+          const facetSeed = Math.sin(sector16 * 23.1 + Math.floor(rXY * 20) * 11.7 + (vnx * 2.3 + vny * 1.9)) * 43758.5;
+          const facetBit = facetSeed - Math.floor(facetSeed);
+          const sparkleWave = 0.5 + 0.5 * Math.sin(simTime * 3.1 + sector8 * 1.8);
+          const dNoise = Math.sin(c * 19.3 + r * 31.7 + Math.floor(simTime * 6.0) * 0.42) * 43758.5;
+          const twinkle = dNoise - Math.floor(dNoise);
+          const mirrorSpec = Math.pow(Math.max(0, vnx * L1x + vny * L1y + vnz * L1z), 26);
+          const broadSpec = Math.pow(Math.max(0, diff1 * 0.85 + viewDot * 0.45), 7) * (0.65 + sparkleWave * 0.75);
+          const rimSheen = Math.pow(1 - viewDot, 2.3) * 0.25;
+          const fire = twinkle > 0.84 ? 0.42 : 0.0;
+
+          if (tableEdge || starRidge) lum = Math.min(1, 0.68 + broadSpec * 0.40 + mirrorSpec * 0.65 + fire);
+          else if (arrowShaft && !inTable) lum = Math.min(1, 0.22 + diff1 * 0.20 + mirrorSpec * 0.70 + (twinkle > 0.90 ? 0.35 : 0));
+          else if (inTable) {
+            const tablePattern = arrowShaft ? 0.34 : 0.62 + (lx * 0.4 - ly * 0.3);
+            lum = Math.min(1, tablePattern * 0.65 + diff1 * 0.22 + broadSpec * 0.35 + mirrorSpec * 0.75);
+          } else {
+            lum = Math.min(1, 0.28 + diff1 * 0.24 + facetBit * 0.42 + broadSpec * 0.38 + mirrorSpec * 0.65 + rimSheen + fire);
+          }
+
+          if (mirrorSpec > 0.48 || lum > 0.88) {
+            fill = "#ffffff";
+            if (glowScale > 0 && (twinkle > 0.55 || tableEdge || mirrorSpec > 0.48)) {
+              glowX.push(c * CW); glowY.push(r * CH); glowKind.push(0); glowRad.push(11.5 * glowScale);
+            }
+          } else if (twinkle > 0.89 && lum > 0.66) {
+            fill = sector8 % 2 === 0 ? "#fef08a" : "#e9d5ff";
+            if (glowScale > 0) { glowX.push(c * CW); glowY.push(r * CH); glowKind.push(1); glowRad.push(10 * glowScale); }
+          } else if (lum > 0.68) {
+            fill = "#bae6fd";
+            if (glowScale > 0 && starRidge) { glowX.push(c * CW); glowY.push(r * CH); glowKind.push(2); glowRad.push(8.5 * glowScale); }
+          } else if (lum > 0.48) fill = "#7dd3fc";
+          else if (lum > 0.32) fill = "#38bdf8";
+          else fill = "#1e3a5f";
+        } else {
+          // PLATINUM / SILVER BAND: micro-textured metallic shading with crisp speculars
+          const grainHash = Math.sin(hx * 37.1 + hy * 41.3 + hz * 29.7) * 43758.5;
+          const grain = (grainHash - Math.floor(grainHash) - 0.5) * 0.14;
+          const spec1 = Math.pow(Math.max(0, vnx * L1x + vny * L1y + vnz * L1z), 9);
+          const spec2 = Math.pow(Math.max(0, vnx * L2x + vny * L2y + vnz * L2z), 6);
+          lum = Math.max(0.08, Math.min(1, 0.16 + diff1 * 0.44 + diff2 * 0.22 + fresnel * 0.26 + spec1 * 0.58 + spec2 * 0.24 + grain));
+
+          if (lum > 0.82) fill = "#ffffff";
+          else if (lum > 0.62) fill = "#e2ecff";
+          else if (lum > 0.40) fill = "#94a3b8";
+          else fill = "#475569";
+        }
+
+        const charIdx = Math.max(1, Math.min(RAMP_LEN, Math.round(lum * RAMP_LEN)));
+        if (fill !== lastFill) {
+          ctx.fillStyle = fill;
+          lastFill = fill;
+        }
+        ctx.fillText(RAMP[charIdx], c * CW, r * CH);
+      }
+    }
+
+    if (glowScale > 0 && glowX.length > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const halfCW = CW * 0.5;
+      const halfCH = CH * 0.5;
+      for (let i = 0; i < glowX.length; i++) {
+        const gRadius = glowRad[i];
+        ctx.drawImage(
+          GLOW_SPRITES[glowKind[i]],
+          glowX[i] + halfCW - gRadius,
+          glowY[i] + halfCH - gRadius,
+          gRadius * 2,
+          gRadius * 2
+        );
+      }
+      ctx.restore();
+    }
+  }
+
+  if ("IntersectionObserver" in window) {
+    const observer = new IntersectionObserver((entries) => {
+      isInView = entries[0] ? entries[0].isIntersecting : true;
+      if (isInView && !document.hidden) {
+        lastTs = performance.now();
+        scheduleFrame();
+      }
+    }, { threshold: 0.05 });
+    observer.observe(canvas);
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && isInView) {
+      lastTs = performance.now();
+      scheduleFrame();
+    }
+  });
+
+  scheduleFrame();
+})();
+
+</script>
+<script src="music.js" defer></script>
+</body>
+</html>
